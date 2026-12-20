@@ -1,0 +1,4 @@
+# The demo itself needs NOTHING beyond Python 3.9+ (standard library only).
+# pytest                 # to run the tests:  python -m pytest tests
+# pyserial               # only for --serial (mirroring one junction to the STM32)
+# ultralytics opencv-python numpy   # only for the vision/ scripts (labelling, fine-tune, run on clip)

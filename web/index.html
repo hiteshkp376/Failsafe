@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FailSafe Signal - control room</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="top">
+  <h1>FailSafe Signal <span class="muted">control room</span></h1>
+  <span class="chip" id="clock">t = 0 s</span>
+  <span class="chip" id="modechip">adaptive</span>
+  <div class="sp"></div>
+  <span class="small muted">speed</span>
+  <span id="speedbtns"></span>
+</div>
+
+<div class="wrap">
+  <div class="panel">
+    <h2>Corridor: ambulance tracked, route sent to the processors, signals follow</h2>
+    <svg id="map" viewBox="0 0 1100 282" width="100%" style="display:block;background:#101a25;border-radius:8px"></svg>
+    <div class="small muted" style="margin-top:6px">Squares = vehicles waiting (true count from the toy model). Lamp dots = what the safe controller is showing. Flashing red = safe controller fallback.</div>
+  </div>
+
+  <div class="grid3" id="cards"></div>
+
+  <div class="cols">
+    <div class="panel">
+      <h2>Tracked ambulance</h2>
+      <div id="amb"></div>
+      <div class="row" style="margin-top:8px">
+        <select id="sev"><option value="1">severity 1</option><option value="2">severity 2</option><option value="3" selected>severity 3</option></select>
+        <select id="etype"><option>Cardiac</option><option>Accident</option><option>Burns</option><option>Maternity</option><option>Stroke</option><option>VIP escort</option></select>
+        <button class="go" id="btnTrip">Start demo trip</button>
+        <button id="btnCancel">Cancel</button>
+      </div>
+      <div class="row">
+        <span class="small muted">priority</span>
+        <button id="pOn">ON</button><button id="pOff">OFF (comparison run)</button>
+      </div>
+      <h2 style="margin-top:12px">Trip results (same seed, same start time = fair comparison)</h2>
+      <table><thead><tr><th>Trip</th><th>Priority</th><th>Mode</th><th>Time</th><th>Slow</th></tr></thead><tbody id="trips"></tbody></table>
+    </div>
+
+    <div class="panel">
+      <h2>Break it (fault injection)</h2>
+      <div class="row"><span class="small muted">where</span>
+        <select id="where"><option value="all">all junctions</option><option>J1</option><option>J2</option><option>J3</option></select></div>
+      <div class="row">
+        <button class="danger" data-f="camera:blind">Camera blind</button>
+        <button class="danger" data-f="camera:degraded">Rain / night (camera weak)</button>
+        <button data-f="camera:ok">Camera ok</button></div>
+      <div class="row">
+        <button class="danger" data-f="radar:fail">Radar fail</button>
+        <button data-f="radar:ok">Radar ok</button></div>
+      <div class="row">
+        <button class="danger" data-f="power:battery">Power cut</button>
+        <button data-f="power:grid">Power back</button></div>
+      <div class="row">
+        <button class="danger" data-f="controller:dead">Crash processor</button>
+        <button data-f="controller:ok">Restart processor</button></div>
+      <div class="row">
+        <button id="ovEW">Override EW 30 s</button><button id="ovNS">Override NS 30 s</button><button id="ovClr">Clear override</button></div>
+      <div class="row">
+        <button id="peak">Peak demand x1.5</button><button id="normal">Normal demand</button>
+        <button id="clearAll" class="go">Clear all faults</button></div>
+      <div class="row" style="margin-top:6px">
+        <span class="small muted">mode</span>
+        <button id="mAd">Adaptive (FailSafe)</button><button id="mFx">Fixed-time baseline</button>
+        <button id="reset">Reset</button></div>
+      <div class="small muted" id="metrics" style="margin-top:6px"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Security: try to fool the signal</h2>
+      <div class="row">
+        <button class="danger" data-a="unsigned">Unsigned request</button>
+        <button class="danger" data-a="forged">Forged signature</button>
+        <button class="danger" data-a="tampered">Tampered body</button>
+        <button class="danger" data-a="stale">Old timestamp</button>
+        <button class="danger" data-a="replay">Replay</button></div>
+      <div class="small muted">Each button sends a bad request to the real signed endpoint. Watch the audit log.</div>
+      <h2 style="margin-top:12px">Audit log</h2>
+      <table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Result</th></tr></thead><tbody id="audit"></tbody></table>
+      <h2 style="margin-top:12px">Hardware</h2>
+      <div class="small mono" id="hw">no STM32 connected (software safe controller is running)</div>
+    </div>
+  </div>
+
+  <div class="panel"><h2>Event log</h2><div class="log" id="log"></div></div>
+</div>
+<div class="foot">Demo uses a toy traffic model, modelled sensors and a simulated ambulance unless the driver page is in GPS mode. Numbers here are for checking the logic, not results.</div>
+
+<script src="/static/sha256.js"></script>
+<script src="/static/common.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var esc = FS.esc, last = null;
+var COL = { R: "#ef4444", Y: "#f59e0b", G: "#22c55e", F: "#ef4444" };
+var SX = function (x) { return 60 + (x + 250) * (980 / 1300); };
+var ROAD_Y = 135;
+
+function ctl(obj) { return FS.post("/api/control", obj); }
+
+/* ---- buttons ---- */
+[0, 1, 3, 6].forEach(function (v) {
+  var b = document.createElement("button"); b.textContent = v === 0 ? "pause" : v + "x"; b.dataset.v = v;
+  b.onclick = function () { ctl({ action: "speed", value: v }); }; $("speedbtns").appendChild(b);
+});
+$("btnTrip").onclick = function () { ctl({ action: "demo_trip", severity: +$("sev").value, etype: $("etype").value }); };
+$("btnCancel").onclick = function () { ctl({ action: "cancel" }); };
+$("pOn").onclick = function () { ctl({ action: "priority", value: true }); };
+$("pOff").onclick = function () { ctl({ action: "priority", value: false }); };
+document.querySelectorAll("[data-f]").forEach(function (b) {
+  b.onclick = function () { var p = b.dataset.f.split(":"); ctl({ action: "fault", kind: p[0], value: p[1], junction: $("where").value }); };
+});
+document.querySelectorAll("[data-a]").forEach(function (b) { b.onclick = function () { ctl({ action: "attack", kind: b.dataset.a }); }; });
+$("ovEW").onclick = function () { ctl({ action: "override", junction: $("where").value, phase: "EW", seconds: 30 }); };
+$("ovNS").onclick = function () { ctl({ action: "override", junction: $("where").value, phase: "NS", seconds: 30 }); };
+$("ovClr").onclick = function () { ctl({ action: "override", junction: $("where").value, phase: null }); };
+$("peak").onclick = function () { ctl({ action: "demand", value: 1.5 }); };
+$("normal").onclick = function () { ctl({ action: "demand", value: 1.0 }); };
+$("clearAll").onclick = function () { ctl({ action: "clear_faults" }); };
+$("mAd").onclick = function () { ctl({ action: "reset", mode: "adaptive" }); };
+$("mFx").onclick = function () { ctl({ action: "reset", mode: "fixed" }); };
+$("reset").onclick = function () { ctl({ action: "reset" }); };
+
+/* ---- map ---- */
+function ambIcon(x, active, finished) {
+  if (!active) return "";
+  var cx = SX(x);
+  return '<g class="' + (finished ? "" : "pulse") + '" transform="translate(' + cx + ',' + (ROAD_Y + 8) + ')">' +
+    '<rect x="-13" y="-8" width="26" height="14" rx="3" fill="#fff"/><rect x="-3" y="-6" width="6" height="10" fill="#ef4444"/>' +
+    '<rect x="-8" y="-2" width="16" height="2.5" fill="#ef4444"/><circle cx="-8" cy="-10" r="3" fill="#ef4444"/><circle cx="8" cy="-10" r="3" fill="#38bdf8"/></g>';
+}
+
+function drawMap(s) {
+  var h = '';
+  h += '<line x1="30" y1="' + (ROAD_Y + 2) + '" x2="1070" y2="' + (ROAD_Y + 2) + '" stroke="#243447" stroke-width="30"/>';
+  h += '<line x1="30" y1="' + (ROAD_Y + 2) + '" x2="1070" y2="' + (ROAD_Y + 2) + '" stroke="#3b4d62" stroke-width="1" stroke-dasharray="8 8"/>';
+  s.junctions.forEach(function (j) {
+    var cx = SX(j.x);
+    h += '<line x1="' + cx + '" y1="14" x2="' + cx + '" y2="258" stroke="#243447" stroke-width="22"/>';
+    h += '<rect x="' + (cx - 17) + '" y="' + (ROAD_Y - 14) + '" width="34" height="34" fill="#2b3d52"/>';
+    h += '<text x="' + cx + '" y="12" fill="#8fa3b8" font-size="12" text-anchor="middle">' + j.id + ' · rung ' + j.rung + '</text>';
+    var lp = j.lamps, fl = j.state === "FLASH" ? ' class="flash"' : '';
+    var pos = { W: [cx - 28, ROAD_Y + 12], E: [cx + 28, ROAD_Y - 8], N: [cx - 8, ROAD_Y - 28], S: [cx + 8, ROAD_Y + 48] };
+    Object.keys(pos).forEach(function (a) {
+      h += '<circle' + fl + ' cx="' + pos[a][0] + '" cy="' + pos[a][1] + '" r="6" fill="' + COL[lp[a]] + '" stroke="#0b1118"/>';
+    });
+    // queues (true counts)
+    var q = j.queue_true, sq = 5.2;
+    function squares(n, f) { var o = ''; for (var i = 0; i < Math.min(Math.round(n), 26); i++) o += f(i); return o; }
+    h += squares(q.W, function (i) { return '<rect x="' + (cx - 38 - i * sq - sq) + '" y="' + (ROAD_Y + 7) + '" width="4" height="9" fill="#7dd3fc"/>'; });
+    h += squares(q.E, function (i) { return '<rect x="' + (cx + 38 + i * sq) + '" y="' + (ROAD_Y - 13) + '" width="4" height="9" fill="#a5b4fc"/>'; });
+    h += squares(q.N, function (i) { return '<rect x="' + (cx - 13) + '" y="' + (ROAD_Y - 36 - i * 7) + '" width="9" height="5" fill="#fcd34d"/>'; });
+    h += squares(q.S, function (i) { return '<rect x="' + (cx + 4) + '" y="' + (ROAD_Y + 56 + i * 7) + '" width="9" height="5" fill="#fde68a"/>'; });
+    if (j.priority_state === "holding" || j.priority_state === "preclearing")
+      h += '<text x="' + cx + '" y="276" fill="#a78bfa" font-size="12" text-anchor="middle">' + j.priority_state.toUpperCase() + ' (ambulance)</text>';
+  });
+  h += '<text x="64" y="260" fill="#8fa3b8" font-size="11">start</text>';
+  h += '<g transform="translate(' + (SX(s.ambulance.end_x) + 4) + ',' + (ROAD_Y - 24) + ')"><rect width="22" height="22" rx="4" fill="#fff"/><rect x="9" y="4" width="4" height="14" fill="#ef4444"/><rect x="4" y="9" width="14" height="4" fill="#ef4444"/></g>';
+  h += ambIcon(s.ambulance.x, s.ambulance.active, s.ambulance.finished);
+  $("map").innerHTML = h;
+}
+
+/* ---- cards ---- */
+function qbars(j) {
+  var o = '';
+  ["N", "E", "S", "W"].forEach(function (a) {
+    var t = j.queue_true[a], e = j.queue_est[a];
+    o += '<div class="row small" style="margin:2px 0"><span style="width:18px">' + a + '</span><div class="bar" style="flex:1"><i style="width:' +
+      Math.min(100, t / 30 * 100) + '%"></i>' + (e == null ? '' : '<b style="left:' + Math.min(99, e / 30 * 100) + '%"></b>') + '</div><span class="mono" style="width:78px">' +
+      Math.round(t) + (e == null ? ' / --' : ' / ' + Math.round(e)) + (j.tail_on[a] ? ' !' : '') + (j.blocked[a] ? ' X' : '') + '</span></div>';
+  });
+  return o;
+}
+function drawCards(s) {
+  var h = '';
+  s.junctions.forEach(function (j) {
+    var lamp = function (a) { return '<span class="lamp' + (j.state === 'FLASH' ? ' flash' : '') + '" style="background:' + COL[j.lamps[a]] + '"></span>'; };
+    h += '<div class="panel"><div class="row"><b>' + j.id + '</b><span class="chip ' + j.rung + '">rung ' + j.rung + '</span>' +
+      '<span class="chip">' + j.state + (j.state !== 'FLASH' ? ' ' + j.phase : '') + '</span>' +
+      (j.override ? '<span class="chip" style="color:#7dd3fc">manual</span>' : '') + '</div>' +
+      '<div class="small muted">' + esc(j.rung_why) + '</div>' +
+      '<div class="small" style="margin:4px 0">decision: ' + esc(j.why) + '</div>' +
+      '<div class="row small">E-W ' + lamp('E') + lamp('W') + ' &nbsp; N-S ' + lamp('N') + lamp('S') + '</div>' +
+      '<div class="small muted" style="margin-top:4px">queue: true / estimate (! tail sensor, X exit blocked)</div>' + qbars(j) +
+      '<div class="row small" style="margin-top:6px">camera <span class="chip ' + j.camera + '">' + j.camera + '</span> radar <span class="chip ' + j.radar + '">' + j.radar + '</span>' +
+      (j.dead ? ' <span class="chip dead">processor down</span>' : '') + '</div>' +
+      '<div class="row small">power <span class="chip">' + (j.grid ? 'grid' : 'battery') + '</span><div class="bar" style="width:90px"><i style="width:' + j.battery + '%;background:' + (j.battery < 35 ? '#ef4444' : j.battery < 70 ? '#f59e0b' : '#22c55e') + '"></i></div><span class="mono">' + j.battery + '%</span></div>' +
+      '<div class="row small">priority <span class="chip" style="color:#c4b5fd">' + j.priority_state + '</span>' + (j.eta_s != null ? ' ETA ' + j.eta_s + ' s' : '') + '</div>' +
+      '<div class="mono muted" style="margin-top:4px">' + esc(j.report) + '</div></div>';
+  });
+  $("cards").innerHTML = h;
+}
+
+/* ---- side panels ---- */
+function drawSide(s) {
+  var a = s.ambulance, t = a.trip, h = '';
+  if (a.active && t) {
+    h += '<div><b>' + esc(t.etype) + '</b> · severity ' + t.severity + ' · driver ' + esc(t.who) + ' · <span class="chip">' + (t.source === 'gps' ? 'GPS' : 'simulated') + '</span></div>';
+    h += '<div class="small muted">position ' + Math.round(a.x) + ' m · speed ' + Math.round(a.v * 3.6) + ' km/h · priority ' + (t.priority ? '<span class="acc">ON</span>' : '<span class="rej">OFF</span>') + (a.finished ? ' · <b>arrived</b>' : '') + '</div>';
+    h += '<div class="small" style="margin-top:4px">' + s.junctions.map(function (j) { return j.id + ': ' + (j.eta_s == null ? '—' : j.eta_s + ' s'); }).join(' &nbsp; ') + '</div>';
+  } else h += '<div class="muted">No trip. Press "Start demo trip", or start one from the driver page.</div>';
+  $("amb").innerHTML = h;
+  $("trips").innerHTML = s.trips.slice().reverse().map(function (r) {
+    return '<tr><td>' + esc(r.id) + '</td><td>' + (r.priority ? 'ON' : 'OFF') + '</td><td>' + r.mode + '</td><td>' + r.time_s + ' s</td><td>' + r.waited_s + ' s</td></tr>';
+  }).join('') || '<tr><td colspan="5" class="muted">none yet</td></tr>';
+  $("audit").innerHTML = s.audit.slice().reverse().map(function (r) {
+    return '<tr><td>' + r.time + '</td><td>' + esc(r.who) + '</td><td>' + esc(r.action) + '</td><td class="' + (r.result === 'ACCEPTED' ? 'acc' : 'rej') + '">' + r.result + (r.reason && r.reason !== 'ok' ? ' · ' + esc(r.reason) : '') + '</td></tr>';
+  }).join('');
+  $("log").innerHTML = s.events.slice().reverse().map(function (e) { return '<div class="' + e.kind + '">' + e.t + ' s &nbsp; ' + esc(e.text) + '</div>'; }).join('');
+  $("metrics").textContent = 'toy-model check: avg wait per crossing ' + s.metrics.avg_wait_per_crossing_s + ' s · longest queue ' + s.metrics.max_queue + ' · vehicles through ' + s.metrics.crossings + ' · demand x' + s.demand + ' · seed ' + s.seed;
+  $("clock").textContent = 't = ' + Math.round(s.t) + ' s';
+  $("modechip").textContent = s.mode === 'fixed' ? 'FIXED-TIME BASELINE' : 'adaptive (FailSafe)';
+  $("pOn").className = s.priority_enabled ? 'on' : ''; $("pOff").className = s.priority_enabled ? '' : 'on';
+  $("mAd").className = s.mode === 'adaptive' ? 'on' : ''; $("mFx").className = s.mode === 'fixed' ? 'on' : '';
+  document.querySelectorAll('#speedbtns button').forEach(function (b) { b.className = (+b.dataset.v === s.speed) ? 'on' : ''; });
+  if (s.hardware) $("hw").textContent = 'STM32 on ' + s.hardware.port + ' (' + s.hardware.junction + '): sent ' + s.hardware.frames_sent + ' frames, ' + s.hardware.reports + ' reports, last: ' + (s.hardware.last_report || 'none');
+}
+
+FS.poll(function (s) { last = s; drawMap(s); drawCards(s); drawSide(s); }, 300);
+</script>
+</body>
+</html>

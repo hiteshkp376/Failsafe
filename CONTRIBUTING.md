@@ -8,7 +8,7 @@ Team TECH BALLERS. Keep it simple.
 - Open a pull request into `main`. The `tests` check must be green before merging.
 
 ## Rules from the project brief
-- **Do not delete or rewrite working modules.** Extend contracts with versioned fields. All 53 tests must keep passing; if a change forces a test change, say which test and why in the PR.
+- **Do not delete or rewrite working modules.** Extend contracts with versioned fields. All tests (82 on 21 Dec) must keep passing; if a change forces a test change, say which test and why in the PR.
 - **`failsafe/contracts.py` is the only coupling between modules.** Change it only in a PR that every teammate has looked at.
 - **Offline first.** The demo must run with no internet and no CDN.
 - **The safe controller is the only lamp authority.** A priority is a request, never a command.

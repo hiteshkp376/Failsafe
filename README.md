@@ -10,12 +10,13 @@ A low-cost adaptive junction controller for Indian mixed traffic, designed for t
 
 ```
 failsafe/       contracts, world, sim, sensors, controller, security, safe_controller, app, server
-vision/         frames, detector wrapper, zone counts, camera health, fine-tune
+vision/         frames, detector wrapper, zone counts, camera health, tracker, dehaze
+vision/colab/   failsafe_master.py + failsafe_finetune.ipynb (Colab fine-tune, v3)
 web/            control room dashboard + driver page
 firmware/       STM32 safe controller (C)
 sim/            SUMO network, routes, scenarios (planned)
 scripts/        run_scenarios.py and other headless runs
-tests/          the pytest suite (53 tests)
+tests/          the pytest suite (82 tests)
 docs/           plans, results, prompts, submission text
 run_demo.py     starts the demo
 ```
@@ -24,11 +25,13 @@ Project documents are in [`docs/process/`](docs/process/). Files that are too bi
 
 ## Status of this repo
 
-The docs and repo scaffolding were pushed first. The code folders (`failsafe/`, `vision/`, `web/`, `scripts/`, `tests/`, `run_demo.py`) are pushed from the team laptops. Until then the section below describes what the code does.
+Code pushed 21 Dec 2026: the demo (`run_demo.py`, `failsafe/`, `web/`, `tests/`, `scripts/`), the STM32 firmware, the vision tools and the Colab fine-tune (`vision/colab/`). Still on Hitesh's laptop: `adaptive_tls.py` and the Chennai SUMO network (to go in `sim/`), and `snapshot_contract.py`.
 
 ---
 
 # Software demo
+
+Team TECH BALLERS, Chennai Institute of Technology. AVISHKAAR final round.
 
 A phone (the driver app) tracks an ambulance. The route and ETAs go, signed, to the
 junction processors. Each processor proposes a phase; the **safe controller** (the only
@@ -45,7 +48,7 @@ python run_demo.py
 - Demo logins: `AMB-101 / 4821`, `AMB-102 / 7345`, `VIP-001 / 9021`
 - Works with no internet (no CDN, no map tiles).
 
-Tests: `pip install pytest` then `python -m pytest tests` (53 tests, about 2 s).
+Tests: `pip install pytest` then `python -m pytest tests` (82 tests, about 4 s).
 Sanity scenarios: `python scripts/run_scenarios.py`.
 
 ## Two-minute demo (control room on the projector, driver page on the phone)
@@ -85,23 +88,51 @@ Each module runs alone on fake data, and the contracts are the only coupling.
 - Controller to safe controller (UART text): `$F,<seq>,<EW|NS>,<min_green_ms>,<max_green_ms>*<XOR hex>\n`
 - Safe controller report back: `L,<seq>,<state>,<phase>,<N E S W lamps>`
 
-## STM32 later
+## Safe-controller firmware (Arduino sketch + C core)
 
-`failsafe/safe_controller.py` plus `tests/test_safe_controller.py` are the specification. Port the
-state machine to C, parse the frame above on USART2 (check which USART your board routes to the
-ST-LINK virtual COM port), blink the LEDs, answer with the report line. Then
-`python run_demo.py --serial COM5` mirrors junction J2's frames to the board while the Python safe
-controller keeps running as a shadow, so you can compare the two (hardware-in-the-loop).
-**Not tested against real hardware.**
+`firmware/` holds the safe controller as portable C plus an Arduino sketch (also for an STM32
+Nucleo through STM32duino). `tests/test_firmware_parity.py` runs the C code and the Python
+reference on the same random inputs and requires identical lamps, so the board can only
+differ from the spec in wiring, not in logic. Read `firmware/README.md` for wiring and the
+bring-up steps. `python run_demo.py --serial COM5` mirrors junction J2's frames to the board
+while the Python safe controller runs as a shadow, so you can compare the two.
+**Compiled and smoke-tested against a mock Arduino API only. Not run on a real board.**
 
-## Vision (our own work)
+## Vision (your own work)
+See `vision/README.md` for the full plan (datasets, one-or-two-clip workflow, tools: extract_frames, prelabel, make_dataset, draw_zones, finetune, eval_counts, run_on_clip).
+
 
 `vision/extract_frames.py` (frames) -> label ~300 in CVAT/Roboflow -> `vision/finetune.py`
 (prints BEFORE and AFTER mAP) -> `vision/run_on_clip.py` (counts per zone, posts to the server).
 Fill `vision/class_map.json` after printing the model's class names. These scripts need
 ultralytics/OpenCV and a GPU; they are **untested here** except the zone counting, camera health
-and frame extraction (tests in `tests/test_vision.py`). The newer Colab flow is in
-[`docs/process/vision-training-guide.md`](docs/process/vision-training-guide.md).
+and frame extraction (tests in `tests/test_vision.py` and `tests/test_vision_tools.py`).
+
+## What is real and what is simulated (say this out loud)
+
+| Part | Status |
+|---|---|
+| Safe controller rules, fallback ladder, priority pre-clear/hold/recover, signing, replay checks, audit | Real code, tested |
+| Driver page, GPS slider/phone GPS, dashboard | Real code; phone GPS needs https or localhost on most phones |
+| Traffic, queues, ambulance movement | **Toy model, not SUMO.** Do not quote its numbers as results |
+| Camera and radar | **Modelled** (assumptions in `sensors.py`) unless the vision feed is running |
+| Power cut | Modelled battery; no real battery |
+| Board firmware | C core matches the Python spec on random inputs (tested on a PC); sketch not yet run on a real board; LEDs not wired |
+
+Sanity results from the toy world (8 seeds, 12 min): with balanced demand adaptive and a well-tuned
+fixed plan are about equal on delay (adaptive has shorter queues); with main-road-heavy demand
+adaptive waits about 29 s vs 65 s for fixed; in 1.5x peak demand both are bad and the ambulance trip was the same 128.7 s as with fixed-time
+(I did not investigate why). Use the SUMO runs for claims.
+
+## Known limits
+
+- Demo runs on http; login could be sniffed. A real system needs TLS and credentials issued by the control room.
+- Control-room buttons are not authenticated in the demo.
+- Straight east-west corridor, one lane model, no turns, no pedestrians yet.
+- Priority hold is capped by severity (25 / 40 / 60 s) so cross traffic is never starved.
+- If tracking stops for 5 s the junctions release priority on their own.
+
+## Vision base model and results
 
 Base detector: COCO YOLO11s from Ultralytics (credit Ultralytics/COCO). The IISc UVH-26 weights were dropped on 20 Dec because the checkpoint was broken (see the vision guide). Our work: the fine-tune, zones, counting, camera-health check and the numbers.
 

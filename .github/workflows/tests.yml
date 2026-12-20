@@ -18,8 +18,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install pytest
-        run: pip install pytest
+      - name: Install test tools
+        # the demo itself is standard-library only; numpy/opencv are for the vision tests
+        run: pip install pytest numpy opencv-python-headless
       - name: Run tests
         run: |
           if ls tests/test_*.py >/dev/null 2>&1; then

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FailSafe Signal - driver</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="top"><h1>FailSafe Signal <span class="muted">driver</span></h1><div class="sp"></div><span class="chip" id="who">signed out</span></div>
+<div class="m">
+
+  <div class="panel" id="loginCard">
+    <h2>Sign in</h2>
+    <div class="row"><input id="drv" value="AMB-101" style="flex:1" autocapitalize="characters"><input id="pin" value="4821" type="password" inputmode="numeric" style="width:90px"></div>
+    <button class="big go" id="btnLogin">Sign in</button>
+    <div class="small muted" id="loginMsg">Demo logins: AMB-101 / 4821, AMB-102 / 7345, VIP-001 / 9021</div>
+  </div>
+
+  <div class="panel" id="formCard" style="display:none">
+    <h2>Emergency</h2>
+    <select id="etype" style="width:100%;padding:10px"><option>Cardiac</option><option>Accident</option><option>Burns</option><option>Maternity</option><option>Stroke</option><option>VIP escort</option></select>
+    <h2 style="margin-top:12px">How bad</h2>
+    <div class="sev" id="sev">
+      <button class="s1" data-s="1">1<br><span class="small">Stable</span></button>
+      <button class="s2 on" data-s="2">2<br><span class="small">Serious</span></button>
+      <button class="s3" data-s="3">3<br><span class="small">Critical</span></button>
+    </div>
+    <h2 style="margin-top:12px">Where does my position come from?</h2>
+    <select id="src" style="width:100%;padding:10px">
+      <option value="sim">Simulated ambulance (nothing to do, it drives itself)</option>
+      <option value="slider">Demo GPS: I drag a slider to move</option>
+      <option value="gps">This phone's GPS (needs https or localhost)</option>
+    </select>
+    <button class="big go" id="btnStart" style="margin-top:12px">Start emergency trip</button>
+    <div class="small rej" id="formMsg"></div>
+  </div>
+
+  <div class="panel" id="liveCard" style="display:none">
+    <h2>Live: route sent to the junction processors</h2>
+    <div id="live"></div>
+    <div id="sliderBox" style="display:none;margin-top:10px">
+      <div class="small muted">Drag to move the ambulance along the road (start to hospital)</div>
+      <input type="range" id="slider" min="-250" max="1050" value="-250" step="5">
+      <div class="small mono" id="sliderVal"></div>
+    </div>
+    <div id="gpsBox" style="display:none;margin-top:10px">
+      <button id="btnAnchor">Use my current spot as route start (heading east)</button>
+      <div class="small mono" id="gpsVal">waiting for GPS...</div>
+    </div>
+    <button class="big danger" id="btnCancel" style="margin-top:12px">Cancel trip</button>
+    <div class="small rej" id="liveMsg"></div>
+  </div>
+</div>
+
+<script src="/static/sha256.js"></script>
+<script src="/static/common.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var sev = 2, mode = null, lastX = -250, lastT = 0, anchorPending = false, timer = null, watchId = null, state = null;
+var COL = { R: "#ef4444", Y: "#f59e0b", G: "#22c55e", F: "#ef4444" };
+var LAT0 = 13.0, LON0 = 80.2;
+
+function showLoggedIn() {
+  var on = FS.loggedIn();
+  $("loginCard").style.display = on ? "none" : "";
+  $("who").textContent = on ? FS.driver() : "signed out";
+  refreshPanels();
+}
+function refreshPanels() {
+  var running = state && state.ambulance.active && state.ambulance.trip && !state.ambulance.finished;
+  $("formCard").style.display = (FS.loggedIn() && !running) ? "" : "none";
+  $("liveCard").style.display = (FS.loggedIn() && running) ? "" : "none";
+}
+$("btnLogin").onclick = function () {
+  FS.login($("drv").value.trim(), $("pin").value).then(function (s) {
+    if (!s) { $("loginMsg").textContent = "Wrong id or PIN"; return; }
+    showLoggedIn();
+  });
+};
+document.querySelectorAll("#sev button").forEach(function (b) {
+  b.onclick = function () { sev = +b.dataset.s; document.querySelectorAll("#sev button").forEach(function (x) { x.classList.toggle("on", x === b); }); };
+});
+
+$("btnStart").onclick = function () {
+  var src = $("src").value; mode = src;
+  FS.signed("/api/request", { etype: $("etype").value, severity: sev, source: src === "sim" ? "sim" : "gps" }).then(function (r) {
+    $("formMsg").textContent = r.status === 200 ? "" : ("Not accepted: " + (r.body.error || r.status));
+    if (r.status !== 200) return;
+    lastX = -250; lastT = Date.now();
+    setupTracking(src);
+  }).catch(function (e) { $("formMsg").textContent = String(e); });
+};
+$("btnCancel").onclick = function () { stopTracking(); FS.signed("/api/cancel", {}); };
+
+/* ---- position sources ---- */
+function postTrack(lat, lon, speed, anchor) {
+  return FS.signed("/api/track", { lat: lat, lon: lon, speed_mps: speed, anchor: !!anchor }).then(function (r) {
+    $("liveMsg").textContent = r.status === 200 ? "" : ("Position rejected: " + (r.body.error || r.status));
+  });
+}
+function xToLatLon(x) { return [LAT0, LON0 + x / (111320 * Math.cos(LAT0 * Math.PI / 180))]; }
+
+function setupTracking(src) {
+  stopTracking();
+  $("sliderBox").style.display = src === "slider" ? "" : "none";
+  $("gpsBox").style.display = src === "gps" ? "" : "none";
+  if (src === "slider") {
+    $("slider").value = -250; sendSlider();
+    $("slider").oninput = sendSlider;
+    timer = setInterval(sendSlider, 1000);          // keep the position fresh
+  } else if (src === "gps") {
+    if (!navigator.geolocation) { $("gpsVal").textContent = "No GPS in this browser"; return; }
+    watchId = navigator.geolocation.watchPosition(function (p) {
+      var a = anchorPending; anchorPending = false;
+      $("gpsVal").textContent = p.coords.latitude.toFixed(5) + ", " + p.coords.longitude.toFixed(5) + " ±" + Math.round(p.coords.accuracy) + " m";
+      postTrack(p.coords.latitude, p.coords.longitude, p.coords.speed || 0, a);
+    }, function (e) { $("gpsVal").textContent = "GPS error: " + e.message + " (http pages need localhost or https)"; },
+      { enableHighAccuracy: true, maximumAge: 1000 });
+    $("btnAnchor").onclick = function () { anchorPending = true; };
+  }
+}
+function sendSlider() {
+  var x = +$("slider").value, now = Date.now();
+  var v = lastT ? Math.max(0, (x - lastX) / Math.max(0.3, (now - lastT) / 1000)) : 0;
+  lastX = x; lastT = now;
+  $("sliderVal").textContent = "x = " + x + " m";
+  var ll = xToLatLon(x);
+  postTrack(ll[0], ll[1], Math.min(v, 30), false);
+}
+function stopTracking() {
+  if (timer) { clearInterval(timer); timer = null; }
+  if (watchId !== null && navigator.geolocation) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+}
+
+/* ---- live view ---- */
+FS.poll(function (s) {
+  state = s; refreshPanels();
+  var a = s.ambulance, t = a.trip;
+  if (!t) { stopTracking(); return; }
+  var h = '<div><b>' + FS.esc(t.etype) + '</b> · severity ' + t.severity + ' · ' + (t.priority ? 'priority ON' : '<span class="rej">priority OFF</span>') + '</div>';
+  h += '<div class="small muted">position ' + Math.round(a.x) + ' m · ' + Math.round(a.v * 3.6) + ' km/h</div><div style="margin-top:8px">';
+  s.junctions.forEach(function (j) {
+    var passed = a.x > j.x + 15;
+    h += '<div class="row"><span class="lamp' + (j.state === 'FLASH' ? ' flash' : '') + '" style="background:' + COL[j.lamps.W] + '"></span><b>' + j.id + '</b>' +
+      '<span class="small muted">' + (passed ? 'passed' : (j.eta_s == null ? '—' : 'ETA ' + j.eta_s + ' s')) + '</span>' +
+      '<span class="chip" style="color:#c4b5fd">' + j.priority_state + '</span></div>';
+  });
+  $("live").innerHTML = h + '</div>';
+  if (a.finished) { stopTracking(); }
+}, 400);
+
+showLoggedIn();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "_note": "Keys are lower-case class names of the pretrained model. UVH-26 names come from its dataset card (13 listed, 14 claimed); spellings vary, so several are given. After loading your weights run  python -c \"from ultralytics import YOLO; print(YOLO('w.pt').names)\"  and add any name that is missing. Anything unmapped becomes 'other' and is NOT labelled or counted.",
+  "two-wheeler": "two_wheeler", "2-wheeler": "two_wheeler", "two_wheeler": "two_wheeler", "twowheeler": "two_wheeler",
+  "bicycle": "two_wheeler", "cycle": "two_wheeler",
+  "three-wheeler": "three_wheeler", "3-wheeler": "three_wheeler", "three_wheeler": "three_wheeler", "threewheeler": "three_wheeler",
+  "hatchback": "car", "sedan": "car", "suv": "car", "muv": "car", "van": "car",
+  "bus": "bus_truck", "mini-bus": "bus_truck", "minibus": "bus_truck", "truck": "bus_truck",
+  "lcv": "bus_truck", "tempo-traveller": "bus_truck", "tempo traveller": "bus_truck", "t. traveller": "bus_truck"
+}
