@@ -14,6 +14,8 @@ import pytest
 from failsafe.contracts import Frame, encode_frame
 from failsafe.safe_controller import SafeController
 
+NL = b"\n"  # kept outside f-strings: Python before 3.12 forbids backslashes inside them
+
 FW = Path(__file__).resolve().parent.parent / "firmware"
 pytestmark = pytest.mark.skipif(shutil.which("gcc") is None, reason="gcc not installed")
 
@@ -74,7 +76,7 @@ def run_python(events):
 def run_c(cli, events):
     lines = []
     for kind, t, data in events:
-        lines.append(f"B {t} {(data + b'\n').hex()}" if kind == "B" else f"T {t}")
+        lines.append(f"B {t} {(data + NL).hex()}" if kind == "B" else f"T {t}")
     res = subprocess.run([str(cli)], input="\n".join(lines) + "\n", capture_output=True, text=True, check=True)
     return res.stdout.strip().split("\n")
 
