@@ -1,0 +1,41 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.ipynb_checkpoints/
+
+# --- Big files: share these outside git (see docs/DOWNLOADS.md) ---
+weights/
+*.pt
+*.pth
+*.onnx
+*.engine
+datasets/
+frames/
+clips/
+runs/
+*.mp4
+*.mov
+*.avi
+
+# --- Secrets: never commit ---
+.env
+*.pem
+*.key
+keys/
+secrets*
+
+# --- SUMO run outputs (network/route files are kept) ---
+*.tripinfo.xml
+*.fcd.xml
+*.summary.xml
+*.queue.xml
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
