@@ -103,7 +103,13 @@ ultralytics/OpenCV and a GPU; they are **untested here** except the zone countin
 and frame extraction (tests in `tests/test_vision.py`). The newer Colab flow is in
 [`docs/process/vision-training-guide.md`](docs/process/vision-training-guide.md).
 
-Base detector: IISc UVH-26 (credit IISc). Our work: the fine-tune, zones, counting, camera-health check and the numbers.
+Base detector: COCO YOLO11s from Ultralytics (credit Ultralytics/COCO). The IISc UVH-26 weights were dropped on 20 Dec because the checkpoint was broken (see the vision guide). Our work: the fine-tune, zones, counting, camera-health check and the numbers.
+
+## Simulation results
+
+See [`docs/process/simulation-results.md`](docs/process/simulation-results.md). Headline (real Chennai OSM network, 26 signals, 10 seeds): FailSafe cut the longest queue at signals by 15% in all 10 seeds and finished 6% more trips than fixed-time signals. FailSafe vs SUMO's actuated control is not yet a clear win. The SUMO script (`adaptive_tls.py`) and network still need to be added to `sim/`.
+
+The snapshot contract for plugging SUMO into the dashboard is in [`docs/process/contract-sumo-snapshot.md`](docs/process/contract-sumo-snapshot.md).
 
 ## What is real and what is simulated (say this out loud)
 
