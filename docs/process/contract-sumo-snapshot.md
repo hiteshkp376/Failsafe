@@ -13,9 +13,29 @@ Updated 21 Dec 2026 after reading `sim.py`, `app.py`, `contracts.py`, `web/index
 - `x` = metres along the ambulance route (junctions off the route: `null`), so the straight corridor drawing still works.
 - `phase` = `EW`/`NS` when the green roads fit one pair, else `P<n>` (SUMO phase index).
 
+## Junction lists
+- `junctions` = signals on the ambulance corridor, in route order, named J1, J2, ... (`x` = metres along the route). This is what the old dashboard draws.
+- `junctions_all` (v2) = every signal on the map, same shape.
+- `priority_state` uses controller.py's words: none, armed, preclearing, holding, recovering, capped. `state`: GREEN, YELLOW, ALLRED, FLASH.
+
+## Step 2 built (21 Dec): `sumo_sim.py`
+SumoSimulation has the same methods as `Simulation` (reset, step, run, snapshot, set_fault, clear_faults, set_override, inject_vision, start_trip, cancel_trip, gps_update) and a `world` with t_ms, demand, amb.
+- Rung A: SUMO actuated + exit-blocked check. B: actuated only. C: fixed_ref. D (processor crash): lamps blinking, 2 s all-red on restart. Fixed mode = rung C, no priority.
+- Priority: pre-clear within 150 m, hold, caps 25/40/60 s, release on pass/cap/lost GPS, 20 s recovering label.
+- Power cut: same battery model as the toy world (camera off below 70 %, radar below 35 %).
+- Limits: no sensor noise yet; vision counts are displayed but do not drive the SUMO controller; real phone GPS is not map-matched to Chennai roads (slider works).
+- Tested on a stand-in 4x4 grid at Anna flyover coordinates (not Chennai streets): 5/5 tests (override gives both E and W green, priority on vs off same seed 192 s vs 199 s, fixed mode, GPS trip + lost tracking release, bad inputs/demand/reset); 720-snapshot scripted recording, 0 invalid, all rungs A-D and priority states seen.
+- Changed files (not yet copied into the repo): app.py (optional `sim` argument; GPS clamp uses the route ends), index.html and driver.html (lamp `X`; corridor and slider ends read from the state; toy view unchanged if world START_X = -250 and END_X = 1050, to confirm).
+
+## Wired into the demo (21 Dec, failsafe-demo-sumo.zip)
+- `python run_demo.py --sumo [PATH] [--scale 0.05] [--sumo-gui]`; falls back to the toy corridor with an event-log line if SUMO cannot start. `--serial` is toy-only.
+- SUMO modules live in `failsafe/` (sumo_sim, snapshot_contract, adaptive_tls, priority_test). `id` = J1..Jn on the route, `tls` = SUMO id.
+- Dashboard: fault list built from the state; footer, metrics line and map caption say SUMO when in SUMO mode; toy view unchanged (START_X -250, END_X 1050 confirmed in world.py).
+- Tests: 91 passed with SUMO (82 existing + 9 new), 82 passed + 9 skipped without SUMO. Real HTTP run checked: signed trip via J1-J5, unsigned/forged rejected, reset to fixed, fallback. Screenshots checked in Chrome.
+
 ## Open items
-1. **Lamp `X` (no road on that side)** needs one line in `index.html` and `driver.html`: add `X` to `COL` (e.g. transparent). Otherwise the old pages draw a black dot.
-2. **`priority_state` values.** The dashboard checks `holding` and `preclearing`; the full list is in `controller.py` (not seen yet). SUMO priority must use the same words.
+1. **Not yet run on the real Chennai map** (waits for the priority run to finish; both use the same scenario folder).
+2. Step 3: new map view on the dashboard from the v2 fields (real geometry, all signals, vehicles).
 3. **Severity** stays 1-3 (driver app, `PriorityUpdate`, first SUMO priority run). The 5-class table from the master prompt is a later change to all of them together.
 4. **Junction names** come from SUMO ids until the Chennai vs Srikakulam choice is made.
 5. **Override buttons** send `EW`/`NS`; on irregular SUMO junctions they need a different meaning (later).

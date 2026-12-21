@@ -27,6 +27,16 @@ Files: `failsafe_master.py` (one script, steps as sub-commands) and `failsafe_fi
 - Code test on the real clip frames with the real COCO model on CPU passed: 2 epochs at 640, 30 test frames. Those numbers are not results, because the labels are uncorrected and the run was short.
 - The frames come from a moving, road-level camera (Bengali signage visible). Stopped-vehicle and queue measurements need a fixed camera clip recorded by the team.
 
+## v4 night update (22 Dec)
+- `build`: new `night` weather kind (weighted x2): dark blue-cast scene, white headlights or red tail lights placed on every labelled vehicle, street lamps, soft bloom, short glare streaks, sensor noise. Val now has clear, misty and night copies of each frame.
+- `eval`: new `night` condition (7 conditions x 5 modes). Clip-B frames that are already dark (brightness < 60) get their own "Real night frames" table and `eval_real_night.csv`. The table ends with a dark-frame recommendation (`--auto-dark lowlight | clahe | none`), decided on real night frames when there are 10 or more, otherwise on synthetic night.
+- New enhancement `lowlight`: light denoise, gamma lift toward mean 0.40, soft CLAHE (clip 1.5). AUTO now checks darkness first, then haze, because DCP on night frames boosts noise and glare.
+- `live_camera.py` has `--enhance lowlight`, `--auto-dark` and `--dark-thresh`.
+- The notebook (v4) now has extract switched on and a `prelabel` cell. When replacing the videos, delete the old `labels_pre/` first.
+- Tested on CPU: build, a 1-epoch train, eval with and without dark clip-B frames, and live_camera on a dark video. These were code checks, not results.
+- To actually improve night: label real night frames in clip A, and put 10 or more in clip B.
+- **Repo status:** `vision/colab/` in this repo still holds v3 of `failsafe_master.py` and the notebook. The v4 files and `live_camera.py` are on the laptop / Drive.
+
 ## Honest limits
 - Weather is synthetic.
 - Counts are per frame, not per zone.

@@ -25,7 +25,7 @@ Project documents are in [`docs/process/`](docs/process/). Files that are too bi
 
 ## Status of this repo
 
-Code pushed 21 Dec 2026: the demo (`run_demo.py`, `failsafe/`, `web/`, `tests/`, `scripts/`), the STM32 firmware, the vision tools and the Colab fine-tune (`vision/colab/`). Still on Hitesh's laptop: `adaptive_tls.py` and the Chennai SUMO network (to go in `sim/`), and `snapshot_contract.py`.
+Code pushed 21 Dec 2026: the demo (`run_demo.py`, `failsafe/`, `web/`, `tests/`, `scripts/`), the STM32 firmware, the vision tools and the Colab fine-tune (`vision/colab/`). Still on Hitesh's laptop: the demo v2 code (SUMO mode, priority.py, new dashboard), the SUMO scripts and Chennai network (to go in `sim/`), and vision v4 (night update, `live_camera.py`).
 
 ---
 
@@ -138,7 +138,12 @@ Base detector: COCO YOLO11s from Ultralytics (credit Ultralytics/COCO). The IISc
 
 ## Simulation results
 
-See [`docs/process/simulation-results.md`](docs/process/simulation-results.md). Headline (real Chennai OSM network, 26 signals, 10 seeds): FailSafe cut the longest queue at signals by 15% in all 10 seeds and finished 6% more trips than fixed-time signals. FailSafe vs SUMO's actuated control is not yet a clear win. The SUMO script (`adaptive_tls.py`) and network still need to be added to `sim/`.
+See [`docs/process/simulation-results.md`](docs/process/simulation-results.md). Final numbers: real Chennai OSM map, 26 signals, traffic set to real rush-hour speed (4%), 10 seeds, perfect sensors:
+- FailSafe vs fixed-time: signal waiting -22%, longest queue -33%, in all 10 seeds.
+- FailSafe vs SUMO actuated: signal waiting -12%, in all 10 seeds.
+- Ambulance (2.5 km, 7 signals): FailSafe + priority halved travel time vs fixed-time, and all 30 ambulances arrived within 30 min (26 of 30 did not under fixed-time). Priority on top of FailSafe adds about 8%, not yet proven.
+
+Demo v2 (Chennai SUMO map, 5 ambulance classes, CM convoy, new dashboard, 111 tests) is described in [`docs/process/demo-v2-build.md`](docs/process/demo-v2-build.md). Its code is not in this repo yet.
 
 The snapshot contract for plugging SUMO into the dashboard is in [`docs/process/contract-sumo-snapshot.md`](docs/process/contract-sumo-snapshot.md).
 
