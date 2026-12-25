@@ -4,7 +4,7 @@ Weights, datasets and video clips are in `.gitignore` because they are large. Fe
 
 ## Base vehicle detector: COCO YOLO11s (Ultralytics)
 
-Decided 20 Dec 2026 (see `docs/process/vision-training-guide.md`). `failsafe_master.py weights` downloads `yolo11s.pt`, checks it for NaN/Inf values and saves it as `weights/base.pt`. Credit Ultralytics/COCO on the slide. The Ultralytics code is AGPL-3.0.
+Decided 20 Dec 2026. `failsafe_master.py weights` downloads `yolo11s.pt`, checks it for NaN/Inf values and saves it as `weights/base.pt`. Credit Ultralytics/COCO on the slide. The Ultralytics code is AGPL-3.0.
 
 ## Why not the IISc UVH-26 weights
 The downloaded UVH-26 YOLOv11-S file had infinite batch-norm values (an overflowed checkpoint). It gave NaN loss on Colab and mAP50 = 0 in full precision. Kept here only for reference:

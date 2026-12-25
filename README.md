@@ -17,22 +17,11 @@ firmware/       STM32 safe controller (C)
 sim/            SUMO network, routes, scenarios (planned)
 scripts/        run_scenarios.py and other headless runs
 tests/          the pytest suite (82 tests)
-docs/           plans, results, prompts, submission text
+docs/           simulation results, submission text, download notes
 run_demo.py     starts the demo
 ```
 
-Project documents are in [`docs/process/`](docs/process/). Files that are too big for git (weights, datasets, clips) are listed in [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md). Team rules are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Status of this repo
-
-Code pushed 21 Dec 2026: the demo (`run_demo.py`, `failsafe/`, `web/`, `tests/`, `scripts/`), the STM32 firmware, the vision tools and the Colab fine-tune (`vision/colab/`). That is the v1 demo (82 tests).
-
-Documented in `docs/process/` but **not yet in this repo** (the code is on Hitesh's laptop):
-- Demo v2 to v4: SUMO mode, `priority.py`, the judges' dashboard, ride comparison, pitch deck ([`demo-v2-build.md`](docs/process/demo-v2-build.md), [`demo-v4-judges.md`](docs/process/demo-v4-judges.md)).
-- Demo v5: level 5 organ path with control-room approval, 123 tests (`python run_demo.py --sumo --scale 0.04`) ([`level5-organ-and-sensor-chain.md`](docs/process/level5-organ-and-sensor-chain.md)).
-- The 3D view, now one offline page `FailSafe-3D-offline.html` with sensors view, radar count, convoy by metres and level 5 (45 tests) ([`demo-3d-view.md`](docs/process/demo-3d-view.md)).
-- The SUMO scripts and Chennai network (to go in `sim/`).
-- Vision v4 to v6: night sets, background pictures, `nightcheck`, `live_camera.py` ([`vision-training-guide.md`](docs/process/vision-training-guide.md)).
+The submission text and simulation results are in [`docs/process/`](docs/process/). Files that are too big for git (weights, datasets, clips) are listed in [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md).
 
 ---
 
@@ -141,7 +130,7 @@ adaptive waits about 29 s vs 65 s for fixed; in 1.5x peak demand both are bad an
 
 ## Vision base model and results
 
-Base detector: COCO YOLO11s from Ultralytics (credit Ultralytics/COCO). The IISc UVH-26 weights were dropped on 20 Dec because the checkpoint was broken (see the vision guide). Our work: the fine-tune, zones, counting, camera-health check and the numbers.
+Base detector: COCO YOLO11s from Ultralytics (credit Ultralytics/COCO). The IISc UVH-26 weights were dropped on 20 Dec because the checkpoint was broken (see `docs/DOWNLOADS.md`). Our work: the fine-tune, zones, counting, camera-health check and the numbers.
 
 ## Simulation results
 
@@ -149,10 +138,6 @@ See [`docs/process/simulation-results.md`](docs/process/simulation-results.md). 
 - FailSafe vs fixed-time: signal waiting -22%, longest queue -33%, in all 10 seeds.
 - FailSafe vs SUMO actuated: signal waiting -12%, in all 10 seeds.
 - Ambulance (2.5 km, 7 signals): FailSafe + priority halved travel time vs fixed-time, and all 30 ambulances arrived within 30 min (26 of 30 did not under fixed-time). Priority on top of FailSafe adds about 8%, not yet proven.
-
-Demo v2 (Chennai SUMO map, 5 ambulance classes, CM convoy, new dashboard, 115 tests) is described in [`docs/process/demo-v2-build.md`](docs/process/demo-v2-build.md). The v4 judges' dashboard and ride comparison (class 5: 17.6 min on ordinary timers, 8.4 min priority off, 5.9 min priority on, 10 patterns) are in [`docs/process/demo-v4-judges.md`](docs/process/demo-v4-judges.md), and the 3D view is in [`docs/process/demo-3d-view.md`](docs/process/demo-3d-view.md). None of that code is in this repo yet.
-
-The snapshot contract for plugging SUMO into the dashboard is in [`docs/process/contract-sumo-snapshot.md`](docs/process/contract-sumo-snapshot.md).
 
 ## What is real and what is simulated (say this out loud)
 
