@@ -29,7 +29,8 @@ Code pushed 21 Dec 2026: the demo (`run_demo.py`, `failsafe/`, `web/`, `tests/`,
 
 Documented in `docs/process/` but **not yet in this repo** (the code is on Hitesh's laptop):
 - Demo v2 to v4: SUMO mode, `priority.py`, the judges' dashboard, ride comparison, pitch deck ([`demo-v2-build.md`](docs/process/demo-v2-build.md), [`demo-v4-judges.md`](docs/process/demo-v4-judges.md)).
-- The 3D view, `run_3d.py` (94 tests) ([`demo-3d-view.md`](docs/process/demo-3d-view.md)).
+- Demo v5: level 5 organ path with control-room approval, 123 tests (`python run_demo.py --sumo --scale 0.04`) ([`level5-organ-and-sensor-chain.md`](docs/process/level5-organ-and-sensor-chain.md)).
+- The 3D view, now one offline page `FailSafe-3D-offline.html` with sensors view, radar count, convoy by metres and level 5 (45 tests) ([`demo-3d-view.md`](docs/process/demo-3d-view.md)).
 - The SUMO scripts and Chennai network (to go in `sim/`).
 - Vision v4 to v6: night sets, background pictures, `nightcheck`, `live_camera.py` ([`vision-training-guide.md`](docs/process/vision-training-guide.md)).
 

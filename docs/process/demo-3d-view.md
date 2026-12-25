@@ -1,35 +1,30 @@
-# FailSafe Signal 3D view (25 Dec 2026)
+# FailSafe Signal 3D view (updated 25 Dec 2026, afternoon)
 
-> **Repo status:** the 3D code described here (`failsafe/world3d.py`, `sim3d.py`, `app3d.py`, `attach3d.py`, `run_3d.py`, `web/3d/`, `tools3d/`, `tests/test_3d.py`) is on Hitesh's laptop and is **not in this repo yet**.
+> **Repo status:** `FailSafe-3D-offline.html` and the Python controller files that run inside it are on Hitesh's laptop and are **not in this repo yet**.
 
-Package: `FailSafe-3D.zip` (own folder, does not replace the v4 demo). Backup: `FailSafe-3D-offline.html`, runs the same Python inside the browser with no internet.
+One file for the presentation: `FailSafe-3D-offline.html`. Double-click it in Chrome or Edge. No server, no internet, no Python to install, no phone page. It is separate from the v5 demo (`run_demo.py`) and shares nothing with it. Our Python controller files run inside the page.
 
-## Run
-- `python run_3d.py`: 3D view at http://localhost:8010, phone page at http://LAPTOP-IP:8010/phone (AMB-101 / 4821, CVY-01 / 5150)
-- `--serial COM5`: also sends J2 to the lamp board
-- `--attach http://localhost:8000`: shows an already running run_demo.py
+## What is in it
+- Three signalled junctions with roundabouts, clockwise Indian mixed traffic, hardware at real size.
+- **Yellow:** the lamps change green, yellow (3 s), all-red (2 s), then the other road turns green. Four signal heads at the bottom show J2 live.
+- **Sensors view:** camera on every signal pole, radars on poles in the median. Each radar says "vehicles standing" or "clear". Yellow bar = queue end from camera and radar together, white bar = true queue end.
+- **Radar count:** road length / spacing, rounded up. 1000 / 200 = 5, 300 / 200 = 2. Set both on the page. "Build a queue" holds the west road on red and sends more vehicles.
+- **Convoy by metres:** cars = (length + 4) / (4.7 + 4), rounded down. 100 m = 11 cars, 150 m = 17, 300 m = 34. At least 4 m between cars.
+- **Level 5:** choose pickup and drop, the control room accepts, the whole path turns green, the ambulance leaves, each junction goes back to normal after the crossing.
 
-## What it is
-- Built on the GitHub repo as of commit df51436 (22 Dec). That repo does not hold the v4 dashboard, SUMO, five classes or convoy approval, so those were not reused.
-- Existing files are unchanged. New: `failsafe/world3d.py`, `sim3d.py`, `app3d.py`, `attach3d.py`, `run_3d.py`, `web/3d/`, `tools3d/`, `tests/test_3d.py`.
-- Three signalled junctions in a row, each with a roundabout, traffic clockwise. J2 has all the hardware drawn. Every car is moved by Python.
-- Five ambulance classes, CM convoy with approval (route J2 north to J3), ambulance beats convoy, wrong-way rider check.
-- Wrong-way: found from direction of travel only. The entry he rides towards is held on red (this also holds the opposite road, since the safe controller has two phases). Not seen when camera and radar are both dead.
+## Choices to know about
+- The safe controller normally allows 90 s of green. Only a path the control room accepted may be longer: level 5 up to 300 s, convoy up to 180 s. Without this, a level 5 path lost its green on the way and 150 m convoys were cut in two. The firmware still has 90 s.
+- The convoy hold differs from the 35 s limit in the main demo.
 
-## Look (second version, 25 Dec, early morning)
-- Rebuilt to look realistic: textured road, physical sky and shadows, proper vehicle bodies, Indian shop-house street, rain with wet road. Python side unchanged.
-- Hardware is at real size in a roadside cabinet; laptop and phones are in a control booth. The oversized tables, glowing rings and pulses are gone.
-- Picture detail has three levels (High, Medium, Fast) and drops by itself on a slow laptop.
-- Some models and textures are CC BY: keep `CREDITS_3D.md` with the project. Shop names and number plates are invented; the street is not a real place.
+## Measured in this simulation (not real roads, do not quote as traffic results)
+- Level 5: 96 trips. The path was green after 21 s at most, never lost its green before the crossing, 0 s at red. Standing behind other vehicles although green: 0.1 to 3.3 s on average, 10 s at worst.
+- Convoy: 48 runs with 100, 150 and 300 m, none cut in two.
+- 8 mixed runs with ambulances, convoys, faults and wrong-way riders: crossing roads were never green together.
+- 45 tests pass. The offline page was clicked through in Chrome on Linux with no web requests.
 
-## Tested
-- 94 tests pass (82 old, 12 new). 40 mixed ambulance, convoy and wrong-way runs over 8 seeds: no conflicting greens, every wrong-way rider found.
-- All buttons clicked in Chrome on Linux. Offline file tested with the network off.
-- Board link tested with a pretend serial board only.
+## Known
+- Vehicles sometimes overlap a little near stop lines (left as it is, as decided).
+- Traffic, camera, radar and battery are simulated. One camera and radars per road are drawn, none is connected.
+- Not tested: smoothness on a real graphics chip, Windows.
 
-## Not tested
-- Smoothness on a real graphics chip (built on a machine without one). Windows laptop, a real phone over the hotspot, a real Arduino or STM32, and `--attach` with v4 or SUMO.
-
-## Do not claim
-- Delay or queue numbers from this view. The traffic, camera, radar and battery are simulated.
-- One camera and one radar per approach are drawn; the project docs do not fix the number.
+Credits for models and textures are on the page and in `CREDITS_3D.md` (some are CC BY, keep them).
